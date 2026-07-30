@@ -1,0 +1,127 @@
+{
+  "theme_name": "Gourmet Brutalism (Dark Mode Exclusive)",
+  "art_direction": "An award-worthy, Awwwards Site-of-the-Day level landing page blending fine-dining editorial elegance with high-tech functional brutalism. Characterized by deep shadows, spotlit photography, extreme typography contrast (elegant serif vs strict monospace), and smooth cinematic motion.",
+  "typography": {
+    "fonts": {
+      "heading": "Cormorant Garamond, serif",
+      "body": "Outfit, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "scales": {
+      "h1": "text-5xl sm:text-6xl md:text-7xl lg:text-[7vw] tracking-tighter leading-[0.9]",
+      "h2": "text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-none",
+      "h3": "text-2xl sm:text-3xl lg:text-4xl tracking-tight",
+      "body": "text-base md:text-lg leading-relaxed text-foreground/80",
+      "mono_label": "text-xs md:text-sm tracking-[0.2em] uppercase font-mono text-primary"
+    },
+    "rules": "Never use Inter. Headings must use Cormorant Garamond. Data, UI logs, and the Parrake AI chat must use JetBrains Mono. Maintain strict typographic hierarchy."
+  },
+  "colors": {
+    "css_variables": {
+      "--background": "60 5% 4%",
+      "--foreground": "60 10% 90%",
+      "--primary": "13 65% 54%",
+      "--primary-foreground": "60 10% 90%",
+      "--secondary": "96 9% 49%",
+      "--secondary-foreground": "60 5% 4%",
+      "--muted": "60 4% 10%",
+      "--muted-foreground": "60 5% 60%",
+      "--accent": "13 65% 54%",
+      "--accent-foreground": "60 10% 90%",
+      "--border": "60 5% 15%",
+      "--input": "60 5% 15%",
+      "--ring": "13 65% 54%"
+    },
+    "palette_description": "Base: Deep Obsidian (#0A0A09). Text: Bone White (#E8E6DF). Accent: Saffron/Terracotta (#D95D39) for buttons and energy. Secondary: Raw Sage (#7C8973) for muted data."
+  },
+  "grids_and_layouts": {
+    "spacing": "Generous Spacing Philosophy. Use py-24 to py-32 for section padding. Use gap-8 to gap-16 in bento grids.",
+    "bento_grid": "Use MODE A: THE 'TETRIS' GRID for the Features/Modules section (Inventario, Recetas, Cocina, Compras, Personal, Informes, TPV). Asymmetrical layout, mixing col-span-4, col-span-8, row-span-2. Never fill the grid perfectly.",
+    "alignment": "Mobile-first responsive. Optical alignment over mathematical. Do not use center alignment for dense text or features; use left-alignment for typography with intentional negative space on the right."
+  },
+  "motion": {
+    "libraries_required": [
+      "framer-motion",
+      "lenis"
+    ],
+    "choreography": {
+      "hero_kinetic": "Masked line-by-line text reveal on load. Text lines are wrapped in hidden overflow containers, animating y from 100% to 0 with custom cubic-bezier.",
+      "scroll_parallax": "Hero background image moves slightly slower than the scroll speed using framer-motion useScroll.",
+      "scroll_reveals": "Sections fade in and translate up slightly on scroll into view.",
+      "micro_interactions": "Buttons have a magnetic feel or smooth scale down on tap. Hovering over bento cards applies a subtle border glow or scale up of an inner image."
+    }
+  },
+  "visual_enhancers": {
+    "textures": "Subtle noise overlay (grain) on the entire page to kill digital flatness and enhance the editorial feel.",
+    "borders": "1px solid border-white/10 on cards and bento items to define edges in the dark environment.",
+    "lighting": "Spotlight effect (radial gradient) behind the Parrake AI section to draw focus."
+  },
+  "sections_and_components": [
+    {
+      "name": "Hero Section",
+      "description": "Kinetic typography text reveal. Large title 'GPS5.5 OS' and 'El Sistema Operativo Inteligente para Negocios'. Parallax background image of culinary fire.",
+      "features": [
+        "Masked text reveal",
+        "Parallax image",
+        "Grain texture overlay"
+      ]
+    },
+    {
+      "name": "Marquee",
+      "description": "Slow editorial marquee band showing modules: 'INVENTARIO — RECETAS — COCINA — COMPRAS — PERSONAL — INFORMES — TPV'.",
+      "styling": "font-mono, text-sm, tracking-widest, border-y border-white/10 py-4"
+    },
+    {
+      "name": "Manifesto Chapters",
+      "description": "Numbered editorial storytelling explaining the philosophy of Leo Minaya's creation.",
+      "layout": "Large chapter numbers (e.g., '01', '02') in serif. Text on the right. Left-aligned, massive negative space."
+    },
+    {
+      "name": "Features Bento Grid",
+      "description": "Showcase of the 7 business modules. Real product photography treated deliberately with clipped frames and spotlit.",
+      "layout": "Tetris Grid. Some cards are text only, some are image + UI overlays."
+    },
+    {
+      "name": "PARRAKE AI Showcase",
+      "description": "Highlight the natural-language assistant. An interactive/animated chat mockup showing a user asking '¿Qué puedo cocinar hoy?' and PARRAKE answering based on stock.",
+      "styling": "Terminal/Chat hybrid look. Monospace fonts for the AI response to feel like real data computation. Glowing terracotta border."
+    },
+    {
+      "name": "Waitlist Form",
+      "description": "Email capture for version 0.0.1 Alpha.",
+      "styling": "Minimalist input field, underline style (border-b only) or elegant glassmorphism button."
+    },
+    {
+      "name": "FAQ & Footer",
+      "description": "Accordion for FAQ. Massive footer with 'GPS5.5 OS', founder credit 'Leo Minaya', and a large CTA."
+    }
+  ],
+  "image_urls": {
+    "hero_background": {
+      "url": "https://images.unsplash.com/photo-1621494547944-5ddbc84514b2?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHwzfHxmaW5lJTIwZGluaW5nJTIwY2hlZiUyMGRhcmslMjBraXRjaGVufGVufDB8fHx8MTc4NTM3Nzc1Nnww&ixlib=rb-4.1.0&q=85",
+      "description": "Black frying pan on stove with fire/smoke. Dark, elemental. Use in hero with parallax and dark overlay."
+    },
+    "features_bento_1": {
+      "url": "https://images.pexels.com/photos/14803087/pexels-photo-14803087.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Elegant dark restaurant interior. Use in the 'TPV' or 'Personal' module card."
+    },
+    "features_bento_2": {
+      "url": "https://images.unsplash.com/photo-1780774450415-b6a93532fca0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzV8MHwxfHNlYXJjaHwzfHxtaW5pbWFsaXN0JTIwZm9vZCUyMGluZ3JlZGllbnRzJTIwZGFya3xlbnwwfHx8fDE3ODUzNzc3NTZ8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Fresh red strawberries on a dark plate. Minimalist, premium. Use in 'Inventario' or 'Recetas' card."
+    }
+  },
+  "accessibility": {
+    "contrast": "Ensure text over images has sufficient contrast. Use bg-black/60 overlay on hero image.",
+    "testing": "All interactive elements must include a 'data-testid' attribute (e.g., data-testid='waitlist-submit-button')."
+  },
+  "instructions_to_main_agent": [
+    "You MUST use HTML + Tailwind for structural layouts. Do not rely heavily on shadcn Cards for the main marketing grid.",
+    "Never use Inter, Roboto, or generic sans-serifs. Install and use the specified fonts.",
+    "Do not center align everything. Rely on asymmetric layouts with tension and large negative space.",
+    "Implement Lenis smooth scrolling.",
+    "Apply Framer Motion for the masked hero reveal. The hero text should literally unmask line by line.",
+    "Do not use transparent backgrounds without blur for floating elements (like the navbar).",
+    "Install required dependencies: framer-motion, lenis (or @studio-freight/lenis), lucide-react."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": "Do not make generic centered layouts or simplistic gradients. Create depth through layered design elements with z-index hierarchy. Never apply 'transition: all'. Provide 'data-testid' for testing. Never use AI emojis. Implement micro-animations for all interactive elements."
+}
