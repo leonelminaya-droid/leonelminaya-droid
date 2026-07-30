@@ -56,6 +56,26 @@ def test_waitlist_signup_and_duplicate_and_count_increment(api):
     assert "lista de espera" in r2.json().get("detail", "").lower()
 
 
+def test_status_get_returns_list(api):
+    r = api.get(f"{BASE_URL}/api/status")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+def test_status_post_and_persist(api):
+    name = f"TEST_{uuid.uuid4().hex[:8]}"
+    r = api.post(f"{BASE_URL}/api/status", json={"client_name": name})
+    assert r.status_code == 200, r.text
+    data = r.json()
+    for key in ["id", "client_name", "timestamp"]:
+        assert key in data
+    assert data["client_name"] == name
+    # Verify persistence
+    r2 = api.get(f"{BASE_URL}/api/status")
+    assert r2.status_code == 200
+    assert any(item.get("client_name") == name for item in r2.json())
+
+
 def test_waitlist_invalid_email(api):
     r = api.post(f"{BASE_URL}/api/waitlist", json={"email": "notanemail"})
     assert r.status_code == 422
