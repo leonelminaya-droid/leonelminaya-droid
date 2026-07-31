@@ -47,11 +47,11 @@ export default function Navbar() {
             </a>
           ))}
           <a
-            href="#waitlist"
+            href="/console"
             data-testid="nav-cta"
             className="font-mono text-xs uppercase tracking-[0.2em] px-5 py-2.5 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors duration-300"
           >
-            Acceso Alpha
+            Consola
           </a>
         </div>
 

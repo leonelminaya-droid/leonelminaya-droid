@@ -12,7 +12,7 @@ import Footer from "@/components/landing/Footer";
 export default function Landing() {
   return (
     <SmoothScroll>
-      <main data-testid="landing-page" className="relative bg-background text-foreground">
+      <main data-testid="landing-page" className="relative bg-background text-foreground grain">
         <Navbar />
         <Hero />
         <Marquee />
