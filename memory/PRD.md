@@ -36,3 +36,21 @@ dark editorial landing with kinetic hero, framer-motion + lenis, waitlist captur
 
 ## Next Tasks
 - Confirm with user whether to wire PARRAKE to a live LLM demo.
+
+## Update 2 (2025-12) — Consola web PARRAKE (/console)
+Full web environment where the user can WRITE, TALK, LISTEN, SEE and MANAGE.
+- Backend (server.py + auth.py + parrake_ai.py): JWT bearer auth (usuario/contraseña, seed leo/gps55),
+  full mirror of the real PARRAKE API — productos/recetas/personal/compras CRUD, cocina (producir),
+  informes, dashboard, settings/agent. AI via EMERGENT_LLM_KEY: /parrake/chat (Claude Sonnet, grounded
+  on live business data), /parrake/vision (image), /parrake/transcribe-body (Whisper). Sample seed data.
+- Frontend (/console): AuthContext + api.js (bearer), Login, Sidebar, views Panel/Parrake/Inventario/
+  Recetas/Cocina/Compras/Personal/Informes + VisionPanel. Chat with mic (STT), TTS (browser voice),
+  camera + upload vision. Same Gourmet Brutalism theme.
+- Portability: to use the user's REAL local PARRAKE server, change frontend .env REACT_APP_BACKEND_URL
+  to their server (e.g. http://192.168.0.227:8001) — same endpoints.
+- Tested: iteration_3.json — backend 15/15 + frontend 100%. Fixed transcribe Path + silence handling.
+
+## Backlog (updated)
+- P1: Product photo vision auto-fill inventory; export/print informes.
+- P1: Real-time agent (:9010) settings wiring + OS command passthrough on the real server.
+- P2: Edit-in-place for productos/personal (currently create + delete).
