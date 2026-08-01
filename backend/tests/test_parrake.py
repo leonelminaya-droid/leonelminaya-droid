@@ -236,6 +236,59 @@ def test_parrake_chat(auth):
     assert "user" in roles and "parrake" in roles
 
 
+def test_parrake_chat_stream(auth):
+    """SSE streaming: assert deltas concat -> non-empty reply, no duplicated final full-text, history stored."""
+    import json as _json
+    url = f"{API}/parrake/chat/stream"
+    with requests.post(url, json={"message": "¿Qué me falta reponer?"},
+                       headers={**auth.headers, "Accept": "text/event-stream"},
+                       stream=True, timeout=90) as r:
+        assert r.status_code == 200, r.text
+        assert "text/event-stream" in r.headers.get("Content-Type", "")
+        session_id = None
+        deltas = []
+        done = False
+        for raw in r.iter_lines(decode_unicode=True):
+            if not raw:
+                continue
+            if not raw.startswith("data:"):
+                continue
+            payload = raw[len("data:"):].strip()
+            try:
+                obj = _json.loads(payload)
+            except Exception:
+                continue
+            if "session_id" in obj and session_id is None:
+                session_id = obj["session_id"]
+            if "delta" in obj:
+                deltas.append(obj["delta"])
+            if obj.get("done"):
+                done = True
+                break
+
+    assert session_id, "session_id must be first SSE event"
+    assert done, "must receive done event"
+    assert len(deltas) >= 2, f"expected multiple delta chunks, got {len(deltas)}"
+    full = "".join(deltas)
+    assert len(full.strip()) > 0
+    # No final delta equal to whole accumulated text (de-duplication)
+    for i, d in enumerate(deltas):
+        acc_before = "".join(deltas[:i])
+        assert d != acc_before or i == 0, f"delta #{i} duplicates accumulated text"
+    # Also: the last delta must not equal the full text (unless it's the only one)
+    if len(deltas) > 1:
+        assert deltas[-1] != full, "last delta duplicates the full reply"
+
+    # History has both user + parrake for this session
+    h = auth.get(f"{API}/parrake/history", params={"session_id": session_id})
+    assert h.status_code == 200
+    hist = h.json()
+    roles = [m["role"] for m in hist]
+    assert "user" in roles and "parrake" in roles
+    parrake_msg = next(m for m in hist if m["role"] == "parrake")
+    assert parrake_msg["text"].strip() == full.strip()
+
+
 def test_parrake_vision(auth):
     # Generate a real 64x64 PNG with PIL if available, else use a known valid larger PNG
     try:

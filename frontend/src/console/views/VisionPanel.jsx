@@ -14,7 +14,11 @@ export default function VisionPanel({ onClose, onResult }) {
   const streamRef = useRef(null);
   const fileRef = useRef(null);
 
-  useEffect(() => () => stopCam(), []);
+  useEffect(() => {
+    startCam();
+    return () => stopCam();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const startCam = async () => {
     try {

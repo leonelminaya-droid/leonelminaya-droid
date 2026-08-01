@@ -1,0 +1,24 @@
+{
+  "summary": "Focused testing of the new SSE streaming endpoint POST /api/parrake/chat/stream plus full regression of PARRAKE + core modules. Added test_parrake_chat_stream in /app/backend/tests/test_parrake.py verifying: (1) 200 with Content-Type text/event-stream, (2) session_id emitted first, (3) multiple delta chunks (>=2), (4) NO duplicated final full-text delta, (5) done:true terminator, (6) GET /api/parrake/history?session_id=... returns user+parrake messages and the stored parrake text matches the concatenation of streamed deltas. All 16 backend pytest cases PASS in 18.5s. Frontend Playwright: login leo/gps55 -> nav-parrake -> tts-toggle and vision-open buttons visible -> typed '¿Qué me falta reponer?' into chat-input -> send-btn -> exactly ONE new PARRAKE bubble streamed in with coherent Spanish reply about bajo-mínimo products (Aceite AOVE, Tomate rama, Nata 35%), no duplication.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_parrake.py",
+    "/app/test_reports/pytest/parrake_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py parrake_chat_stream: If parrake_ai.chat_stream raises mid-stream, we swallow the exception and still persist a possibly partial reply to history — acceptable, but consider marking role='parrake_error' or storing an error flag so UI can distinguish.",
+    "parrake_ai.chat_stream de-duplicates when a full-text delta equals the accumulated text, but does not handle providers that emit progressive-cumulative deltas (each delta = full-so-far). Not observed with current claude-sonnet-4-6 provider; keep in mind if switching providers.",
+    "Parrake.jsx uses fetch() without an AbortController, so if the user navigates away or sends again mid-stream, the previous stream keeps writing to state via appendDelta. Consider aborting previous reader before starting a new send.",
+    "Existing observations from iteration_3 still stand: server.py is ~500 lines (split into routers), CORS combo (allow_credentials=False mixed with '*' is fine now but be careful if credentials ever enabled), and deprecated @app.on_event lifecycle hooks."
+  ],
+  "updated_files": ["/app/backend/tests/test_parrake.py"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "100% (login, PARRAKE nav, streaming send, buttons render, no duplication)"},
+  "test_credentials": "Console: usuario 'leo' / contraseña 'gps55'",
+  "seed_data_creation": "Streaming test reuses seeded productos to generate a real Spanish reply; no new persistent data.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Regression suite: /app/backend/tests/test_parrake.py (16 tests, ~18s). Streaming test validates: session_id-first, multiple deltas, no delta equals full accumulated text, done event, history persistence match. Frontend test uses selector [data-testid=chat-messages] .bg-primary/10 to count PARRAKE bubbles.",
+  "rca of the issue": "No issues found. Streaming endpoint behaves as specified; de-duplication in parrake_ai.chat_stream correctly filters any provider-side full-text repetitions."
+}

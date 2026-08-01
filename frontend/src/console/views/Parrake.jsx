@@ -1,9 +1,11 @@
 import { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
-import { Send, Mic, Square, Volume2, VolumeX, Camera, Sparkles, Loader2, ImagePlus } from "lucide-react";
-import api from "../api";
+import { Send, Mic, Square, Volume2, VolumeX, Camera, Sparkles, Loader2 } from "lucide-react";
+import api, { getToken } from "../api";
 import { PageHeader, Btn } from "./ui";
 import VisionPanel from "./VisionPanel";
+
+const BACKEND = process.env.REACT_APP_BACKEND_URL;
 
 export default function Parrake() {
   const [messages, setMessages] = useState([
@@ -18,42 +20,108 @@ export default function Parrake() {
   const scrollRef = useRef(null);
   const mediaRef = useRef(null);
   const chunksRef = useRef([]);
+  const speakOnRef = useRef(true);
+  const voiceRef = useRef(null);
+
+  useEffect(() => { speakOnRef.current = speakOn; }, [speakOn]);
+
+  useEffect(() => {
+    const pick = () => {
+      const voices = window.speechSynthesis?.getVoices() || [];
+      voiceRef.current = voices.find((v) => v.lang?.toLowerCase().startsWith("es")) || null;
+    };
+    pick();
+    if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = pick;
+  }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, sending]);
 
-  const speak = (text) => {
-    if (!speakOn || !window.speechSynthesis) return;
-    const u = new SpeechSynthesisUtterance(text.replace(/[#*_`>-]/g, ""));
+  const speakChunk = (t) => {
+    if (!speakOnRef.current || !window.speechSynthesis) return;
+    const clean = t.replace(/[#*_`>|~[\]()-]/g, " ").replace(/\s+/g, " ").trim();
+    if (!clean) return;
+    const u = new SpeechSynthesisUtterance(clean);
     u.lang = "es-ES";
-    window.speechSynthesis.cancel();
+    u.rate = 1.06;
+    if (voiceRef.current) u.voice = voiceRef.current;
     window.speechSynthesis.speak(u);
   };
 
   const send = async (text) => {
     const msg = (text ?? input).trim();
     if (!msg || sending) return;
-    setMessages((m) => [...m, { role: "user", text: msg }]);
+    setMessages((m) => [...m, { role: "user", text: msg }, { role: "parrake", text: "" }]);
     setInput("");
     setSending(true);
+    window.speechSynthesis?.cancel();
+
+    let buffer = "";
+    let spokenUpTo = 0;
+    const appendDelta = (d) => {
+      buffer += d;
+      setMessages((m) => {
+        const c = [...m];
+        c[c.length - 1] = { role: "parrake", text: buffer };
+        return c;
+      });
+      const remaining = buffer.slice(spokenUpTo);
+      const re = /(.+?[.!?\n]+)/gs;
+      let mm;
+      let consumed = 0;
+      while ((mm = re.exec(remaining)) !== null) {
+        speakChunk(mm[1]);
+        consumed += mm[1].length;
+      }
+      spokenUpTo += consumed;
+    };
+
     try {
-      const { data } = await api.post("/parrake/chat", { message: msg, session_id: sessionRef.current });
-      sessionRef.current = data.session_id;
-      setMessages((m) => [...m, { role: "parrake", text: data.reply }]);
-      speak(data.reply);
+      const res = await fetch(`${BACKEND}/api/parrake/chat/stream`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` },
+        body: JSON.stringify({ message: msg, session_id: sessionRef.current }),
+      });
+      if (!res.ok || !res.body) throw new Error("stream unavailable");
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let sse = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        sse += decoder.decode(value, { stream: true });
+        const parts = sse.split("\n\n");
+        sse = parts.pop();
+        for (const p of parts) {
+          const line = p.replace(/^data:\s?/, "").trim();
+          if (!line) continue;
+          try {
+            const data = JSON.parse(line);
+            if (data.session_id) sessionRef.current = data.session_id;
+            if (data.delta) appendDelta(data.delta);
+          } catch { /* ignore partial */ }
+        }
+      }
+      const leftover = buffer.slice(spokenUpTo).trim();
+      if (leftover) speakChunk(leftover);
     } catch {
-      setMessages((m) => [...m, { role: "parrake", text: "No pude responder ahora mismo." }]);
+      // Fallback: petición normal (backends sin streaming)
+      try {
+        const { data } = await api.post("/parrake/chat", { message: msg, session_id: sessionRef.current });
+        sessionRef.current = data.session_id;
+        setMessages((m) => { const c = [...m]; c[c.length - 1] = { role: "parrake", text: data.reply }; return c; });
+        speakChunk(data.reply);
+      } catch {
+        setMessages((m) => { const c = [...m]; c[c.length - 1] = { role: "parrake", text: "No pude responder ahora mismo." }; return c; });
+      }
     } finally {
       setSending(false);
     }
   };
 
   const toggleMic = async () => {
-    if (recording) {
-      mediaRef.current?.stop();
-      return;
-    }
+    if (recording) { mediaRef.current?.stop(); return; }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mr = new MediaRecorder(stream);
@@ -65,27 +133,22 @@ export default function Parrake() {
         setRecording(false);
         const blob = new Blob(chunksRef.current, { type: "audio/webm" });
         const b64 = await blobToBase64(blob);
-        toast.loading("Transcribiendo…", { id: "tr" });
+        toast.loading("Escuchando…", { id: "tr" });
         try {
           const { data } = await api.post("/parrake/transcribe-body", { audio_base64: b64, format: "webm" });
           toast.dismiss("tr");
           if (data.text?.trim()) send(data.text.trim());
-          else toast.error("No se detectó voz");
-        } catch {
-          toast.dismiss("tr");
-          toast.error("Error al transcribir");
-        }
+          else toast.error("No te he oído bien");
+        } catch { toast.dismiss("tr"); toast.error("Error al transcribir"); }
       };
       mr.start();
       setRecording(true);
-    } catch {
-      toast.error("No se pudo acceder al micrófono");
-    }
+    } catch { toast.error("No se pudo acceder al micrófono"); }
   };
 
   const onVisionResult = (userLabel, reply) => {
     setMessages((m) => [...m, { role: "user", text: userLabel }, { role: "parrake", text: reply }]);
-    speak(reply);
+    speakChunk(reply);
   };
 
   return (
@@ -93,7 +156,7 @@ export default function Parrake() {
       <div className="p-6 md:p-10 pb-0">
         <PageHeader eyebrow="Asistente IA" title="PARRAKE">
           <div className="flex gap-2">
-            <Btn variant="outline" testid="vision-open" onClick={() => setShowVision(true)}><Camera size={14} /> Ver</Btn>
+            <Btn variant="outline" testid="vision-open" onClick={() => setShowVision(true)}><Camera size={14} /> Que me vea</Btn>
             <Btn variant={speakOn ? "primary" : "outline"} testid="tts-toggle" onClick={() => { setSpeakOn((s) => !s); window.speechSynthesis?.cancel(); }}>
               {speakOn ? <Volume2 size={14} /> : <VolumeX size={14} />} Voz
             </Btn>
@@ -111,13 +174,10 @@ export default function Parrake() {
                 {m.role === "parrake" && (
                   <span className="mb-1.5 flex items-center gap-1.5 text-primary text-[10px] uppercase tracking-[0.2em]"><Sparkles size={11} /> PARRAKE</span>
                 )}
-                {m.text}
+                {m.text || (m.role === "parrake" && sending ? <Loader2 size={14} className="animate-spin text-primary" /> : "")}
               </div>
             </div>
           ))}
-          {sending && (
-            <div className="flex justify-start"><div className="rounded-2xl bg-primary/10 border border-primary/25 px-4 py-3"><Loader2 size={16} className="animate-spin text-primary" /></div></div>
-          )}
         </div>
       </div>
 

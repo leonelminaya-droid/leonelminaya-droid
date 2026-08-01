@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request
+from fastapi.responses import StreamingResponse
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, ConfigDict, field_validator
@@ -375,6 +376,30 @@ async def parrake_chat(body: ChatIn, user=Depends(auth_mod.get_current_user)):
     await db.parrake_history.insert_one({"id": new_id(), "session_id": session_id, "role": "user", "text": body.message, "at": now_iso()})
     await db.parrake_history.insert_one({"id": new_id(), "session_id": session_id, "role": "parrake", "text": reply, "at": now_iso()})
     return {"reply": reply, "session_id": session_id}
+
+
+@api.post("/parrake/chat/stream")
+async def parrake_chat_stream(body: ChatIn, user=Depends(auth_mod.get_current_user)):
+    ctx = await business_context()
+    session_id = body.session_id or new_id()
+    await db.parrake_history.insert_one({"id": new_id(), "session_id": session_id, "role": "user", "text": body.message, "at": now_iso()})
+
+    async def gen():
+        import json as _json
+        yield f"data: {_json.dumps({'session_id': session_id})}\n\n"
+        collected = []
+        try:
+            async for piece in parrake_ai.chat_stream(session_id, body.message, ctx):
+                collected.append(piece)
+                yield f"data: {_json.dumps({'delta': piece})}\n\n"
+        except Exception as e:
+            logger.exception("stream error")
+            yield f"data: {_json.dumps({'delta': ' [error de conexión con la IA]'})}\n\n"
+        full = "".join(collected)
+        await db.parrake_history.insert_one({"id": new_id(), "session_id": session_id, "role": "parrake", "text": full, "at": now_iso()})
+        yield f"data: {_json.dumps({'done': True})}\n\n"
+
+    return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @api.post("/parrake/vision")

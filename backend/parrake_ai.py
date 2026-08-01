@@ -39,6 +39,21 @@ async def chat_reply(session_id: str, message: str, context: str) -> str:
     return await chat.send_message(UserMessage(text=message))
 
 
+async def chat_stream(session_id: str, message: str, context: str):
+    """Async generator que emite fragmentos de texto según se generan."""
+    chat = _chat(session_id or str(uuid.uuid4()), context)
+    acc = ""
+    async for delta in chat.stream_message(UserMessage(text=message)):
+        content = getattr(delta, "content", None)
+        if not content:
+            continue
+        # Algunos proveedores repiten el mensaje completo en un delta final.
+        if content == acc or (acc and content.strip() == acc.strip()):
+            continue
+        acc += content
+        yield content
+
+
 async def vision_reply(session_id: str, prompt: str, image_base64: str, context: str) -> str:
     chat = _chat(session_id or str(uuid.uuid4()), context)
     msg = UserMessage(
