@@ -21,3 +21,11 @@ root.render(
     </QueryClientProvider>
   </React.StrictMode>,
 );
+
+// Registrar service worker para PWA (instalable en móvil)
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+
