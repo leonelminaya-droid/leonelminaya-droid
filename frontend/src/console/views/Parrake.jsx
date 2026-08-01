@@ -22,6 +22,9 @@ export default function Parrake() {
   const chunksRef = useRef([]);
   const speakOnRef = useRef(true);
   const voiceRef = useRef(null);
+  const abortRef = useRef(null);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => { speakOnRef.current = speakOn; }, [speakOn]);
 
@@ -56,6 +59,9 @@ export default function Parrake() {
     setInput("");
     setSending(true);
     window.speechSynthesis?.cancel();
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
 
     let buffer = "";
     let spokenUpTo = 0;
@@ -82,6 +88,7 @@ export default function Parrake() {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` },
         body: JSON.stringify({ message: msg, session_id: sessionRef.current }),
+        signal: ac.signal,
       });
       if (!res.ok || !res.body) throw new Error("stream unavailable");
       const reader = res.body.getReader();
@@ -105,7 +112,8 @@ export default function Parrake() {
       }
       const leftover = buffer.slice(spokenUpTo).trim();
       if (leftover) speakChunk(leftover);
-    } catch {
+    } catch (err) {
+      if (err?.name === "AbortError") { setSending(false); return; }
       // Fallback: petición normal (backends sin streaming)
       try {
         const { data } = await api.post("/parrake/chat", { message: msg, session_id: sessionRef.current });
