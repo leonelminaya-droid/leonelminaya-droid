@@ -6,6 +6,12 @@ import { PageHeader, Btn } from "./ui";
 import VisionPanel from "./VisionPanel";
 
 const BACKEND = process.env.REACT_APP_BACKEND_URL;
+const VOICES = [
+  { id: "nova", label: "Nova" },
+  { id: "shimmer", label: "Shimmer" },
+  { id: "coral", label: "Coral" },
+  { id: "sage", label: "Sage" },
+];
 
 export default function Parrake() {
   const [messages, setMessages] = useState([
@@ -15,50 +21,47 @@ export default function Parrake() {
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
   const [speakOn, setSpeakOn] = useState(true);
+  const [voice, setVoice] = useState("nova");
   const [showVision, setShowVision] = useState(false);
   const sessionRef = useRef("");
   const scrollRef = useRef(null);
   const mediaRef = useRef(null);
   const chunksRef = useRef([]);
   const speakOnRef = useRef(true);
-  const voiceRef = useRef(null);
+  const voiceRef = useRef("nova");
   const abortRef = useRef(null);
-
-  useEffect(() => () => abortRef.current?.abort(), []);
+  const audioRef = useRef(null);
 
   useEffect(() => { speakOnRef.current = speakOn; }, [speakOn]);
-
-  useEffect(() => {
-    const FEMALE = ["mónica", "monica", "paulina", "helena", "elvira", "laura", "sabina", "dalia", "female", "mujer", "esperanza", "marisol", "google español", "lucia", "lucía", "penelope", "paloma"];
-    const MALE = ["jorge", "diego", "raul", "raúl", "pablo", "carlos", "male", "hombre", "enrique", "miguel"];
-    const pick = () => {
-      const voices = window.speechSynthesis?.getVoices() || [];
-      const es = voices.filter((v) => v.lang?.toLowerCase().startsWith("es"));
-      const byName = (list) => es.find((v) => list.some((k) => v.name.toLowerCase().includes(k)));
-      voiceRef.current =
-        byName(FEMALE) ||
-        es.find((v) => !MALE.some((k) => v.name.toLowerCase().includes(k))) ||
-        es[0] ||
-        null;
-    };
-    pick();
-    if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = pick;
-  }, []);
+  useEffect(() => { voiceRef.current = voice; }, [voice]);
+  useEffect(() => () => { abortRef.current?.abort(); stopAudio(); }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, sending]);
 
-  const speakChunk = (t) => {
-    if (!speakOnRef.current || !window.speechSynthesis) return;
-    const clean = t.replace(/[#*_`>|~[\]()-]/g, " ").replace(/\s+/g, " ").trim();
+  const stopAudio = () => {
+    if (audioRef.current) { try { audioRef.current.pause(); } catch { /* noop */ } audioRef.current = null; }
+  };
+
+  const playTTS = async (text) => {
+    if (!speakOnRef.current) return;
+    const clean = (text || "").replace(/[#*_`>|~]/g, " ").replace(/\s+/g, " ").trim();
     if (!clean) return;
-    const u = new SpeechSynthesisUtterance(clean);
-    u.lang = "es-ES";
-    u.rate = 1.06;
-    u.pitch = 1.15;
-    if (voiceRef.current) u.voice = voiceRef.current;
-    window.speechSynthesis.speak(u);
+    try {
+      const res = await fetch(`${BACKEND}/api/parrake/tts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` },
+        body: JSON.stringify({ text: clean.slice(0, 4096), voice: voiceRef.current }),
+      });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      if (!speakOnRef.current) return;
+      stopAudio();
+      const a = new Audio(URL.createObjectURL(blob));
+      audioRef.current = a;
+      a.play().catch(() => {});
+    } catch { /* noop */ }
   };
 
   const send = async (text) => {
@@ -67,29 +70,15 @@ export default function Parrake() {
     setMessages((m) => [...m, { role: "user", text: msg }, { role: "parrake", text: "" }]);
     setInput("");
     setSending(true);
-    window.speechSynthesis?.cancel();
+    stopAudio();
     abortRef.current?.abort();
     const ac = new AbortController();
     abortRef.current = ac;
 
     let buffer = "";
-    let spokenUpTo = 0;
     const appendDelta = (d) => {
       buffer += d;
-      setMessages((m) => {
-        const c = [...m];
-        c[c.length - 1] = { role: "parrake", text: buffer };
-        return c;
-      });
-      const remaining = buffer.slice(spokenUpTo);
-      const re = /(.+?[.!?\n]+)/gs;
-      let mm;
-      let consumed = 0;
-      while ((mm = re.exec(remaining)) !== null) {
-        speakChunk(mm[1]);
-        consumed += mm[1].length;
-      }
-      spokenUpTo += consumed;
+      setMessages((m) => { const c = [...m]; c[c.length - 1] = { role: "parrake", text: buffer }; return c; });
     };
 
     try {
@@ -116,19 +105,17 @@ export default function Parrake() {
             const data = JSON.parse(line);
             if (data.session_id) sessionRef.current = data.session_id;
             if (data.delta) appendDelta(data.delta);
-          } catch { /* ignore partial */ }
+          } catch { /* partial */ }
         }
       }
-      const leftover = buffer.slice(spokenUpTo).trim();
-      if (leftover) speakChunk(leftover);
+      playTTS(buffer);
     } catch (err) {
       if (err?.name === "AbortError") { setSending(false); return; }
-      // Fallback: petición normal (backends sin streaming)
       try {
         const { data } = await api.post("/parrake/chat", { message: msg, session_id: sessionRef.current });
         sessionRef.current = data.session_id;
         setMessages((m) => { const c = [...m]; c[c.length - 1] = { role: "parrake", text: data.reply }; return c; });
-        speakChunk(data.reply);
+        playTTS(data.reply);
       } catch {
         setMessages((m) => { const c = [...m]; c[c.length - 1] = { role: "parrake", text: "No pude responder ahora mismo." }; return c; });
       }
@@ -165,16 +152,33 @@ export default function Parrake() {
 
   const onVisionResult = (userLabel, reply) => {
     setMessages((m) => [...m, { role: "user", text: userLabel }, { role: "parrake", text: reply }]);
-    speakChunk(reply);
+    playTTS(reply);
+  };
+
+  const toggleVoice = () => {
+    setSpeakOn((s) => {
+      const next = !s;
+      if (!next) stopAudio();
+      return next;
+    });
   };
 
   return (
     <div className="flex flex-col h-screen">
       <div className="p-6 md:p-10 pb-0">
         <PageHeader eyebrow="Asistente IA" title="PARRAKE">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              data-testid="voice-select"
+              value={voice}
+              onChange={(e) => setVoice(e.target.value)}
+              title="Voz de mujer"
+              className="rounded-lg border border-border bg-card px-3 py-2.5 font-mono text-xs uppercase tracking-[0.1em] text-foreground outline-none focus:border-primary"
+            >
+              {VOICES.map((v) => <option key={v.id} value={v.id}>Voz · {v.label}</option>)}
+            </select>
             <Btn variant="outline" testid="vision-open" onClick={() => setShowVision(true)}><Camera size={14} /> Que me vea</Btn>
-            <Btn variant={speakOn ? "primary" : "outline"} testid="tts-toggle" onClick={() => { setSpeakOn((s) => !s); window.speechSynthesis?.cancel(); }}>
+            <Btn variant={speakOn ? "primary" : "outline"} testid="tts-toggle" onClick={toggleVoice}>
               {speakOn ? <Volume2 size={14} /> : <VolumeX size={14} />} Voz
             </Btn>
           </div>

@@ -107,6 +107,11 @@ class TranscribeIn(BaseModel):
     format: str = "webm"
 
 
+class TTSIn(BaseModel):
+    text: str
+    voice: str = "nova"
+
+
 class OSCommandIn(BaseModel):
     command: str
 
@@ -416,6 +421,12 @@ async def parrake_transcribe(body: TranscribeIn, user=Depends(auth_mod.get_curre
     audio_bytes = base64.b64decode(raw)
     text = await parrake_ai.transcribe_audio(audio_bytes, body.format)
     return {"text": text}
+
+
+@api.post("/parrake/tts")
+async def parrake_tts(body: TTSIn, user=Depends(auth_mod.get_current_user)):
+    audio = await parrake_ai.synthesize(body.text, body.voice)
+    return StreamingResponse(iter([audio]), media_type="audio/mpeg")
 
 
 @api.post("/parrake/os")

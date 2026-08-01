@@ -1,0 +1,32 @@
+{
+  "summary": "Backend-only testing for new server-side TTS endpoint (POST /api/parrake/tts) plus regression on all PARRAKE, auth, CRUD and waitlist endpoints. Added 4 new TTS tests to existing suite and hardened waitlist test (422 invalid + count). All 20/20 tests passed against the public REACT_APP_BACKEND_URL.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_parrake.py",
+    "/app/test_reports/pytest/parrake_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "parrake_ai.synthesize() correctly clamps input to 4096 chars, forces female voice fallback to 'nova', and returns b'' for empty text — good defensive design.",
+    "chat_stream() de-duplicates final full-text delta with both exact and stripped comparison; regression test confirms no duplicated final delta.",
+    "server.py is a single file — consider splitting parrake routes into a router module if it grows beyond ~700 lines."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_parrake.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "not tested (per request)"},
+  "test_credentials": "usuario=leo / password=gps55 (seed)",
+  "seed_data_creation": "None new — tests use TEST_ prefix and clean up after themselves.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "test_parrake.py now has 20 tests including 4 TTS tests: test_parrake_tts_ok (nova voice, audio/mpeg, >1000 bytes), test_parrake_tts_normalizes_non_female_voice (onyx -> falls back to female, >500 bytes), test_parrake_tts_empty_text (whitespace -> 200 with tiny body), test_parrake_tts_requires_auth (401). Run with: REACT_APP_BACKEND_URL=<url> pytest backend/tests/test_parrake.py -o addopts=''. Note: pytest.ini enables xdist which conflicts if xdist plugin args linger — using -o addopts='' worked. Everything green (~18s).",
+  "rca of the issue": "N/A — no issues found."
+}

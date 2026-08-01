@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent
 from emergentintegrations.llm.openai.speech_to_text import OpenAISpeechToText
+from emergentintegrations.llm.openai.text_to_speech import OpenAITextToSpeech
 
 MODEL_PROVIDER = "anthropic"
 MODEL_NAME = "claude-sonnet-4-6"
@@ -90,3 +91,17 @@ async def transcribe_audio(audio_bytes: bytes, ext: str = "webm") -> str:
             os.remove(tmp_path)
         except OSError:
             pass
+
+
+FEMALE_VOICES = {"nova", "shimmer", "coral", "sage"}
+
+
+async def synthesize(text: str, voice: str = "nova") -> bytes:
+    """Genera audio (mp3) con voz de mujer usando OpenAI TTS vía Emergent key."""
+    if voice not in FEMALE_VOICES:
+        voice = "nova"
+    clean = (text or "").strip()[:4096]
+    if not clean:
+        return b""
+    tts = OpenAITextToSpeech(api_key=_key())
+    return await tts.generate_speech(text=clean, voice=voice, model="tts-1", response_format="mp3")

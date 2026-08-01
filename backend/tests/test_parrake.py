@@ -318,6 +318,39 @@ def test_parrake_transcribe(auth):
     assert isinstance(d["text"], str)
 
 
+# -------- PARRAKE TTS (server-side, female voices)
+def test_parrake_tts_ok(auth):
+    r = auth.post(f"{API}/parrake/tts",
+                  json={"text": "Hola, tienes tres productos bajo mínimo.", "voice": "nova"},
+                  timeout=60)
+    assert r.status_code == 200, r.text
+    ct = r.headers.get("Content-Type", "")
+    assert "audio/mpeg" in ct, f"unexpected content-type: {ct}"
+    assert len(r.content) > 1000, f"audio body too small: {len(r.content)}"
+
+
+def test_parrake_tts_normalizes_non_female_voice(auth):
+    # onyx is a male voice; backend must force a female voice (default nova) and still return 200 audio
+    r = auth.post(f"{API}/parrake/tts",
+                  json={"text": "prueba", "voice": "onyx"}, timeout=60)
+    assert r.status_code == 200, r.text
+    assert "audio/mpeg" in r.headers.get("Content-Type", "")
+    assert len(r.content) > 500
+
+
+def test_parrake_tts_empty_text(auth):
+    r = auth.post(f"{API}/parrake/tts", json={"text": "   "}, timeout=30)
+    assert r.status_code == 200, r.text
+    # Empty or tiny body allowed; must NOT 500
+    assert len(r.content) < 1000
+
+
+def test_parrake_tts_requires_auth(api):
+    r = requests.post(f"{API}/parrake/tts",
+                      json={"text": "hola", "voice": "nova"}, timeout=30)
+    assert r.status_code == 401
+
+
 # -------- WAITLIST (landing)
 def test_waitlist(api):
     email = f"test_{uuid.uuid4().hex[:10]}@example.com"
@@ -325,3 +358,8 @@ def test_waitlist(api):
     assert r.status_code == 200
     r2 = api.post(f"{API}/waitlist", json={"email": email})
     assert r2.status_code == 409
+    r3 = api.post(f"{API}/waitlist", json={"email": "not-an-email"})
+    assert r3.status_code == 422
+    rc = api.get(f"{API}/waitlist/count")
+    assert rc.status_code == 200
+    assert isinstance(rc.json().get("count"), int)
