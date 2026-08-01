@@ -29,9 +29,17 @@ export default function Parrake() {
   useEffect(() => { speakOnRef.current = speakOn; }, [speakOn]);
 
   useEffect(() => {
+    const FEMALE = ["mónica", "monica", "paulina", "helena", "elvira", "laura", "sabina", "dalia", "female", "mujer", "esperanza", "marisol", "google español", "lucia", "lucía", "penelope", "paloma"];
+    const MALE = ["jorge", "diego", "raul", "raúl", "pablo", "carlos", "male", "hombre", "enrique", "miguel"];
     const pick = () => {
       const voices = window.speechSynthesis?.getVoices() || [];
-      voiceRef.current = voices.find((v) => v.lang?.toLowerCase().startsWith("es")) || null;
+      const es = voices.filter((v) => v.lang?.toLowerCase().startsWith("es"));
+      const byName = (list) => es.find((v) => list.some((k) => v.name.toLowerCase().includes(k)));
+      voiceRef.current =
+        byName(FEMALE) ||
+        es.find((v) => !MALE.some((k) => v.name.toLowerCase().includes(k))) ||
+        es[0] ||
+        null;
     };
     pick();
     if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = pick;
@@ -48,6 +56,7 @@ export default function Parrake() {
     const u = new SpeechSynthesisUtterance(clean);
     u.lang = "es-ES";
     u.rate = 1.06;
+    u.pitch = 1.15;
     if (voiceRef.current) u.voice = voiceRef.current;
     window.speechSynthesis.speak(u);
   };
