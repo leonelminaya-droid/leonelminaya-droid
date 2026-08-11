@@ -54,3 +54,21 @@ Full web environment where the user can WRITE, TALK, LISTEN, SEE and MANAGE.
 - P1: Product photo vision auto-fill inventory; export/print informes.
 - P1: Real-time agent (:9010) settings wiring + OS command passthrough on the real server.
 - P2: Edit-in-place for productos/personal (currently create + delete).
+
+## Update 3 (2026-08) — Modo 100% local + acceso desde cualquier parte
+Backend refactorizado para IA offline (activado con `AI_MODE=local` en el .env):
+- `local_ai.py` habla con **Ollama** para chat + visión (qwen2.5:7b / llava:7b),
+  usa **faster-whisper** en proceso para STT y **Piper** por subproceso para TTS.
+- `parrake_ai.py` es un despachador que enruta a local o Emergent según env.
+- Content-Type del TTS se ajusta a `audio/wav` en local (Piper) o `audio/mpeg` en Emergent.
+
+Empaquetado para mini PC (`/app/scripts/`):
+- `install-local.sh` — un solo comando: instala Ollama + modelos + Piper + voz ES +
+  faster-whisper + nginx (sirviendo frontend y proxy `/api` al backend) + systemd.
+- `cloudflared-config.yml.example` — un hostname → nginx en :3000 (HTTPS remoto).
+- `README-LOCAL.md` — pasos completos.
+
+Frontend: `REACT_APP_BACKEND_URL=""` en el build local, para que use URL relativa
+compartida por nginx y por el túnel Cloudflare (evita CORS y mezcla http/https).
+
+Verificado en Emergent: dispatch OK, login/chat/tts sin regresión (audio/mpeg).

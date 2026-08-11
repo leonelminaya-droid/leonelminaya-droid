@@ -1,0 +1,19 @@
+# /etc/cloudflared/config.yml
+# Reemplaza <TUNNEL_ID> por el ID que devuelve `cloudflared tunnel create parrake-web`
+# y ajusta el dominio.
+#
+# Un solo hostname: nginx en :3000 se encarga de servir el frontend y proxyar /api al backend.
+
+tunnel: <TUNNEL_ID>
+credentials-file: /root/.cloudflared/<TUNNEL_ID>.json
+
+ingress:
+  - hostname: parrake.TUDOMINIO.com
+    service: http://127.0.0.1:3000
+
+  # (Opcional) subdominio para exponer directamente la API sin pasar por nginx
+  # - hostname: api.parrake.TUDOMINIO.com
+  #   service: http://127.0.0.1:8001
+
+  # Catch-all obligatorio
+  - service: http_status:404

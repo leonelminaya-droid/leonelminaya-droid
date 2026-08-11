@@ -105,3 +105,18 @@ async def synthesize(text: str, voice: str = "nova") -> bytes:
         return b""
     tts = OpenAITextToSpeech(api_key=_key())
     return await tts.generate_speech(text=clean, voice=voice, model="tts-1", response_format="mp3")
+
+
+# ------------------------------------------------------------------ AI_MODE dispatch
+def tts_media_type() -> str:
+    """Devuelve el Content-Type del audio de TTS según el modo activo."""
+    return "audio/wav" if os.environ.get("AI_MODE", "emergent").lower() == "local" else "audio/mpeg"
+
+
+if os.environ.get("AI_MODE", "emergent").lower() == "local":
+    import local_ai as _local  # noqa: E402
+    chat_reply = _local.chat_reply          # type: ignore
+    chat_stream = _local.chat_stream        # type: ignore
+    vision_reply = _local.vision_reply      # type: ignore
+    transcribe_audio = _local.transcribe_audio  # type: ignore
+    synthesize = _local.synthesize          # type: ignore

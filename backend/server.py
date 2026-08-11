@@ -426,7 +426,7 @@ async def parrake_transcribe(body: TranscribeIn, user=Depends(auth_mod.get_curre
 @api.post("/parrake/tts")
 async def parrake_tts(body: TTSIn, user=Depends(auth_mod.get_current_user)):
     audio = await parrake_ai.synthesize(body.text, body.voice)
-    return StreamingResponse(iter([audio]), media_type="audio/mpeg")
+    return StreamingResponse(iter([audio]), media_type=parrake_ai.tts_media_type())
 
 
 @api.post("/parrake/os")
